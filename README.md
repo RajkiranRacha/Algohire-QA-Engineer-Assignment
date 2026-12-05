@@ -1,0 +1,38 @@
+# QA Engineer Take-Home Assessment — Algohire Technologies
+
+Submission by Raj Kiran Racha.
+
+## Scope
+
+This repository covers all 7 parts of the assessment plus the bonus automation section,
+tested against the hosted bed-and-breakfast practice product
+([automationintesting.online](https://automationintesting.online)), the Restful-booker API
+([restful-booker.herokuapp.com](https://restful-booker.herokuapp.com)), and the provided
+booking dataset (run on dbfiddle, PostgreSQL).
+
+| # | Deliverable | Location |
+|---|---|---|
+| 1 | README (this file) | `README.md` |
+| 2 | Report — Parts 1, 2, 4 (written findings), 6, 7 | [`report/report.pdf`](report/report.pdf) |
+| 3 | Test case spreadsheet — Part 3 | [`test-cases/test-cases.xlsx`](test-cases/test-cases.xlsx) |
+| 4 | API collection — Part 4 | [`api/collection.json`](api/collection.json), [`api/environment.json`](api/environment.json) |
+| 5 | SQL file — Part 5 | [`sql/queries.sql`](sql/queries.sql) |
+| 6 | Evidence | [`evidence/`](evidence/) |
+| 7 | Automation (bonus) | [`automation/`](automation/) |
+| 8 | Walkthrough video (≤3 min) | _link TBD_ |
+
+## Environment tested on
+
+- **Browser:** _TBD (e.g. Chrome 1xx)_
+- **OS:** _TBD_
+- **Device:** _TBD_
+- **Dates tested:** _TBD_
+
+## AI tool use
+
+_TBD — 5 lines max, specific about what was used (e.g. Claude Code) and how outputs were
+verified before inclusion._
+
+## Video
+
+_Link TBD — Google Drive / Loom, view access._

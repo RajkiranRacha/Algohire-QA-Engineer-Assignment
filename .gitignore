@@ -1,0 +1,9 @@
+node_modules/
+.env
+automation/.env
+automation/test-results/
+automation/playwright-report/
+automation/node_modules/
+*.log
+.DS_Store
+docs/

@@ -1,0 +1,9 @@
+{
+  "id": "pending",
+  "name": "restful-booker-env",
+  "values": [
+    { "key": "baseUrl", "value": "https://restful-booker.herokuapp.com", "type": "default", "enabled": true },
+    { "key": "token", "value": "", "type": "secret", "enabled": true },
+    { "key": "bookingId", "value": "", "type": "default", "enabled": true }
+  ]
+}

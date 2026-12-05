@@ -1,0 +1,4 @@
+-- Part 5: SQL data verification
+-- Schema and seed data as provided in the assessment PDF, run on dbfiddle.uk (PostgreSQL).
+-- "Now" = 2026-03-01 00:00.
+-- Queries to be filled in during Phase 5.
