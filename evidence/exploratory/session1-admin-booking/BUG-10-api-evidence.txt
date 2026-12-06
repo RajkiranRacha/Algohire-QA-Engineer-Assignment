@@ -1,0 +1,38 @@
+BUG-10: Room incorrectly excluded from availability results for non-overlapping dates
+======================================================================================
+Confirmed via controlled re-test on 2026-12-06 using Claude in Chrome + direct API calls.
+
+Step 1 - Baseline: GET /ui-api/room?checkin=2026-12-06&checkout=2026-12-07
+  (before booking anything) -> returned both Single (room 101) and Double (room 102).
+  UI "Our Rooms" section for Check In 06/12/2026 / Check Out 07/12/2026 showed: Single, Double.
+  (Suite/room 103 was already absent from this environment's data at the time of this
+  re-test, unrelated to this bug - confirmed via the unfiltered /ui-api/room call below,
+  which also omits it.)
+
+Step 2 - Action: Booked the Single room (room 1) for 2026-12-20 to 2026-12-21 via the
+  normal public booking flow (Reserve Now), using URL
+  https://automationintesting.online/reservation/1?checkin=2026-12-20&checkout=2026-12-21
+  Booking confirmed cleanly for those exact dates (2026-12-20 - 2026-12-21).
+
+Step 3 - Re-check SAME baseline dates (06/12/2026 - 07/12/2026, which do not overlap the
+  new Dec 20-21 booking at all):
+
+  UI "Our Rooms" now shows ONLY: Double. Single has vanished.
+
+  Direct API call (curl), same dates:
+  $ curl -s "https://automationintesting.online/ui-api/room?checkin=2026-12-06&checkout=2026-12-07"
+  {"rooms":[{"accessible":true,"description":"...","features":["TV","Radio","Safe"],
+  "image":"/images/room2.jpg","roomName":"102","roomPrice":150,"roomid":2,"type":"Double"}]}
+
+  -> Only room 102 (Double) returned. Room 101 (Single) is missing from the BACKEND
+     response itself, not just hidden by the frontend.
+
+  For comparison, the unfiltered endpoint (no checkin/checkout) still lists Single:
+  $ curl -s "https://automationintesting.online/ui-api/room"
+  {"rooms":[{...,"roomName":"101","type":"Single",...},{...,"roomName":"102","type":"Double"}]}
+
+Conclusion: this is a backend availability-logic bug, not a UI-only rendering bug. Once a
+room has ANY booking on it, GET /ui-api/room?checkin=X&checkout=Y appears to exclude that
+room for every other date range queried too, not just ranges that actually overlap the
+existing booking. Business impact: a room with even one unrelated future booking becomes
+unbookable for every other date, which is a direct, silent loss of sellable room-nights.

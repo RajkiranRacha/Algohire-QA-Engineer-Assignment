@@ -1,0 +1,20 @@
+BUG-11: "Amenities" nav link goes nowhere (no matching page section)
+======================================================================
+Confirmed on 2026-12-06 via Claude in Chrome.
+
+The top nav has a link "Amenities" -> href="/#amenities" (confirmed via accessibility
+tree: link "Amenities" [ref_4] href="/#amenities").
+
+Clicking it changes the URL to .../#amenities but the page does not scroll or change at
+all - it stays wherever it already was. A full scroll through the homepage confirms the
+page's actual sections, top to bottom, are: Hero -> Check Availability & Book Your Stay ->
+Our Rooms -> Our Location (with Contact Information) -> Send Us a Message -> Footer.
+There is no element with id="amenities" anywhere on the page for the anchor to land on,
+and no distinct "Amenities" section exists at all (room amenities like TV/WiFi/Safe are
+only shown per-room-card under "Our Rooms", not on their own page/section).
+
+This matches the user's own live observation: "if I click on amenities, it is not getting
+any results."
+
+Likely cause: a nav link was added pointing to a section that was never built, or was
+removed without updating the link.

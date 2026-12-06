@@ -74,8 +74,37 @@ Screenpresso.
   after it was booked for Dec 2–4, while the search box still showed unrelated dates
   (06/12–07/12, which don't overlap Dec 2–4 at all) — suggesting the homepage's
   availability filter may hide a room if it has *any* booking, not just one overlapping
-  the searched dates. Flagged for a focused re-check rather than asserted outright, since
-  we didn't isolate it with a controlled re-test. → **BUG-10 (tentative)**
+  the searched dates. → **BUG-10**, since confirmed with a controlled re-test (below).
+
+### Follow-up confirmations (same day, via Claude in Chrome + direct API calls)
+
+Three items were left open above; all three were re-checked live and confirmed:
+
+- **BUG-11 (new): "Amenities" nav link is dead.** It points to `href="/#amenities"`, but
+  no element with that id exists anywhere on the page. A full scroll confirms the real
+  section order is Hero → Check Availability → Our Rooms → Our Location → Send Us a
+  Message → Footer — there is no distinct Amenities section at all. Matches the original
+  observation ("if I click on amenities, it is not getting any results") exactly.
+- **BUG-05 confirmed with exact text:** the Contact form's "Send us a message" rejects a
+  10-digit phone, a 4-char subject and a 13-char message with precisely-labeled errors:
+  *"Message must be between 20 and 2000 characters."* / *"Subject must be between 5 and
+  100 characters."* / *"Phone must be between 11 and 21 characters."* (note: message max is
+  2000, not 200 as first estimated). The underlying call is `POST /ui-api/message` → `400`,
+  confirming this is server-side validation, not just a client-side check. Unlike the
+  booking form (BUG-04), these errors *are* correctly labeled per field — a useful
+  contrast when writing up BUG-04.
+- **BUG-10 upgraded from tentative to confirmed, with the strongest possible evidence.**
+  Controlled re-test: queried `Our Rooms` for a fixed baseline (06/12/2026–07/12/2026) →
+  Single + Double shown. Booked Single for a *completely different, non-overlapping* range
+  (2026-12-20 to 2026-12-21). Re-queried the exact same baseline dates → Single had
+  vanished, leaving only Double. Called the underlying endpoint directly to rule out a
+  frontend-only bug:
+  `curl https://automationintesting.online/ui-api/room?checkin=2026-12-06&checkout=2026-12-07`
+  → backend itself returns only Double. The unfiltered `/ui-api/room` (no dates) still
+  lists Single. **This is a backend availability bug**, not a UI rendering issue: once a
+  room has any booking at all, it appears to become excluded from every other date-ranged
+  availability query too, not just overlapping ones. Full evidence (UI text + both curl
+  responses) in `evidence/exploratory/session1-admin-booking/BUG-10-api-evidence.txt`.
 
 ### Questions raised
 - Is "Logged in" state meant to be derived from a token the login page itself shouldn't
@@ -83,20 +112,29 @@ Screenpresso.
 - Does the admin "create booking" dialog's failure message come from a genuine backend
   error on a response that still 200s, or a front-end bug that misreads a successful
   response as a failure (worth confirming via the Network tab in Session 3)?
-- What is the actual availability rule meant to be (BUG-10) — booked-anywhere vs
-  booked-overlapping? This should be asked of the product owner (see Part 1).
+- Given BUG-10 is confirmed as a backend logic error, is availability meant to be computed
+  per-room-per-night (correct) or is "has this room got any future booking" being used as
+  a shortcut proxy for "is this room busy"? This should be asked of the product owner (see
+  Part 1) since it is now a confirmed, not hypothetical, defect.
 
 ### Covered / consciously skipped
 - **Covered:** admin login state, Rooms CRUD (create, attempted edit, delete), Report
   calendar + its booking-creation modal, Messages inbox, Branding form, two independent
-  room-booking flows with validation probing.
-- **Skipped (by design, left for later sessions):** the Amenities page and Contact form
-  validation were touched only briefly and are flagged for a quick, more rigorous re-check
-  in a later session rather than claimed here without a clean repro screenshot. Devtools /
-  network inspection was not used in this session — that is Session 3's explicit charter.
+  room-booking flows with validation probing, Amenities link, Contact form validation,
+  and a controlled before/after re-test of the availability bug including a direct API
+  check.
+- **Skipped (left for Session 3):** devtools / network inspection comparing the full UI
+  flow to its API calls in a structured way (this session only pulled one endpoint
+  directly as targeted confirmation) — that is Session 3's explicit charter.
+- **Known limitation this session:** screenshot capture via the browser tool started
+  timing out partway through the follow-up checks (CDP `Page.captureScreenshot` timeouts,
+  3 consecutive failures); the accessibility tree, page-text extraction and network-request
+  tools all remained reliable throughout, so the follow-up findings above are backed by
+  page-text and raw API evidence rather than new screenshots. Existing findings from
+  earlier in the session already have screenshot evidence captured before the issue began.
 
 ### Evidence
-All screenshots referenced above are in
+Screenshots and text evidence referenced above are in
 `evidence/exploratory/session1-admin-booking/`, named by bug ID.
 
 ---

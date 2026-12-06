@@ -51,21 +51,25 @@ that room's data — there's no distinct update action (see BUG-08).
 
 ## Where a bug would hurt most — top 5 risks
 
-1. **Admin bookings that silently succeed while reporting failure (BUG-01).** The admin
+1. **A room becomes permanently "unavailable" for every other date once it has any
+   booking at all (BUG-10, confirmed at the API level, not just in the UI).** A
+   controlled test proved the backend's own availability endpoint — not just the
+   screen — drops a room from results for a date range that doesn't overlap its one
+   existing booking at all. Left unfixed, this compounds: every booking taken quietly
+   shrinks the sellable inventory until most or all rooms look permanently full. This is
+   a silent, systemic revenue leak rather than a one-off glitch, which is why it ranks
+   above the more dramatic failures below.
+2. **Admin bookings that silently succeed while reporting failure (BUG-01).** The admin
    is told "Failed to create booking" and will reasonably act on that — retry, tell a
    guest there's no availability, or manually re-key the stay elsewhere — while the room
-   is in fact already taken. This is the one finding that can directly cause a double
-   booking or a guest being wrongly turned away, which is about as close to "lost revenue
-   and a furious guest" as a bug gets in this domain.
-2. **A booking's confirmed dates disagreeing with what the guest actually selected
+   is in fact already taken. This can directly cause a double booking or a guest being
+   wrongly turned away, which is about as close to "lost revenue and a furious guest" as
+   a bug gets in this domain.
+3. **A booking's confirmed dates disagreeing with what the guest actually selected
    (BUG-02).** If a guest leaves the site believing they booked Dec 6–7 and the system
    recorded Dec 2–4, they show up on the wrong day — a guest-facing, money-adjacent
    failure with no easy recovery once it's happened.
-3. **A room looking unavailable when it shouldn't be, or vice versa (BUG-10, tentative).**
-   If the availability check is keyed off "has any booking" rather than "has an
-   overlapping booking," the business loses bookable room-nights it doesn't know it's
-   losing — a quiet, compounding revenue leak rather than a visible crash.
-4. **Validation rules that reject real guest data (BUG-03/BUG-04).** A 10-digit mobile
+4. **Validation rules that reject real guest data (BUG-03/BUG-04/BUG-05).** A 10-digit mobile
    number failing phone validation, or an error list that doesn't clearly say what's
    wrong, pushes a real guest to abandon the booking entirely — this is a conversion-
    killer hiding inside what looks like "just" a UX nit.
@@ -91,7 +95,8 @@ that room's data — there's no distinct update action (see BUG-08).
 ## Questions for the product owner
 
 1. What should the availability rule actually be — hide a room only for dates that
-   overlap an existing booking, or something else? (Directly tests BUG-10.)
+   overlap an existing booking, or something else? (BUG-10 is confirmed at the API
+   level; this asks what the *correct* behavior should have been.)
 2. When admin tries to create a booking from the Report calendar and it fails validation,
    what's the *intended* behavior — block it cleanly with a specific message, or something
    else? Right now it reports failure and succeeds anyway (BUG-01).
