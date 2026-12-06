@@ -1,0 +1,115 @@
+Part 5 SQL — full query results, captured 2026-12-06
+================================================================================
+Run on PostgreSQL 17 via dbfiddle.uk. Permalink with the exact schema, queries and
+results live: https://dbfiddle.uk/hgeUXAnw
+(Screenshots could not be captured this session due to a Claude-in-Chrome rendering
+issue - see report/part2-exploratory.md's Session 1 follow-up note for the same known
+limitation. The dbfiddle permalink above is itself durable, re-runnable evidence.)
+
+--- Q1: every room, confirmed bookings, total booked value ---
+room_id room_number room_type confirmed_bookings total_booked_value
+1 101 Single 2 17500
+2 102 Double 3 28000
+3 103 Twin 1 3800
+4 201 Family 2 40500
+5 202 Suite 0 0
+6 101 Double 1 4000
+7 203 Single 0 0
+
+--- Q2: guests with more than one booking ---
+guest_id firstname lastname booking_count
+1 Rahul Verma 2
+2 Meera Nair 2
+6 Daniel Joseph 2
+
+--- Q3: rooms free for every night 2026-03-12 through morning of 2026-03-14 ---
+room_id room_number room_type
+2 102 Double
+3 103 Twin
+4 201 Family
+5 202 Suite
+7 203 Single
+(Rooms 1 and 6 are correctly excluded - room 1 has two overlapping confirmed bookings,
+room 6 has one. Room 3 is correctly INCLUDED despite booking 9 covering exactly this
+window, because booking 9's status is 'cancelled'.)
+
+--- Q4: nights booked per room in March 2026 ---
+room_id room_number room_type nights_booked_march_2026
+1 101 Single 7
+2 102 Double 3
+3 103 Twin 0
+4 201 Family 3
+5 202 Suite 0
+6 101 Double 1
+7 203 Single 0
+
+--- AUDIT-1: duplicate guest ---
+id_a id_b firstname lastname email_a email_b phone
+1 4 Rahul Verma rahul.verma@example.com Rahul.Verma@example.com 9800000001
+
+--- AUDIT-2: malformed guest email (no @) ---
+id firstname lastname email
+5 Fatima Khan fatima.khanexample.com
+
+--- AUDIT-3: guest with NULL phone ---
+id firstname lastname phone
+3 Arjun Mehta null
+
+--- AUDIT-4: booking -> non-existent room ---
+booking_id room_id
+6 9
+
+--- AUDIT-5: booking -> non-existent guest ---
+booking_id guest_id
+7 42
+
+--- AUDIT-6: checkout before checkin ---
+booking_id checkin checkout
+3 2026-03-05 2026-03-03
+
+--- AUDIT-7: zero-night booking ---
+booking_id checkin checkout
+4 2026-03-20 2026-03-20
+
+--- AUDIT-8: inconsistent status casing ---
+status
+confirmed
+cancelled
+Confirmed
+(3 distinct values where only 2 real states - confirmed/cancelled - should exist.)
+
+--- AUDIT-9: room with NULL price ---
+room_id room_number room_type price_per_night
+5 202 Suite null
+
+--- AUDIT-10: room priced at 0 ---
+room_id room_number room_type price_per_night
+7 203 Single 0
+
+--- AUDIT-11: duplicate room_number across two room ids ---
+room_number room_ids types
+101 {1,6} {Single,Double}
+
+--- AUDIT-12: duplicate payment (double charge) ---
+booking_id amount paid_at row_count
+2 7500 2026-02-03 11:31:00 2
+
+--- AUDIT-13: payment -> non-existent booking ---
+payment_id booking_id amount
+7 15 4000
+
+--- AUDIT-14: captured payment amount mismatches booking total ---
+payment_id booking_id payment_amount booking_totalprice
+5 8 25000 21000
+
+--- AUDIT-15: message -> non-existent guest ---
+message_id guest_id subject
+3 99 Refund request
+
+--- AUDIT-16: captured payment on a cancelled booking, no refund ---
+booking_id booking_status payment_id amount payment_status
+9 cancelled 6 7600 captured
+
+All 20 queries (4 required + 16 audit) were run together in one consolidated fiddle and
+every result above was independently cross-checked by hand against the raw seed data
+before being accepted.
