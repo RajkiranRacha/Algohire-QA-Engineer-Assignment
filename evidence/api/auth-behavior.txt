@@ -1,0 +1,83 @@
+Restful-booker API — authentication behaviour, captured via curl on 2026-12-06
+================================================================================
+Base URL: https://restful-booker.herokuapp.com
+Documented at: /apidoc/index.html (api_data.json backing it)
+
+Documented: POST /auth { username, password } -> 200 { token }. Both fields marked
+required ("optional": false). No error/failure response is documented at all.
+
+--- 1. Valid credentials ---
+$ curl -X POST https://restful-booker.herokuapp.com/auth -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"password123"}'
+< HTTP/1.1 200 OK
+{"token":"fce2d90b32e292d"}
+
+--- 2. Wrong password ---
+$ curl -X POST .../auth -d '{"username":"admin","password":"wrongpass"}'
+< HTTP/1.1 200 OK            <-- NOT 401/403, see DOC-MISMATCH-1 in doc-mismatches.txt
+{"reason":"Bad credentials"}
+
+--- 3. Missing password field entirely ---
+$ curl -X POST .../auth -d '{"username":"admin"}'
+< HTTP/1.1 200 OK
+{"reason":"Bad credentials"}
+
+--- 4. Completely empty body ---
+$ curl -X POST .../auth -d '{}'
+< HTTP/1.1 200 OK
+{"reason":"Bad credentials"}
+
+--- 5. Token used on PUT /booking/{id} via Cookie header (documented, alternative to Basic) ---
+$ curl -X PUT .../booking/281 -H 'Cookie: token=2566c7d22853019' -d '{...valid full body...}'
+< HTTP/1.1 200 OK
+{"firstname":"QA","lastname":"TesterUpdated", ...}   <-- succeeded, as documented
+
+--- 6. Credentials used on PUT /booking/{id} via Authorization: Basic (documented alternative) ---
+$ curl -X PUT .../booking/281 -H 'Authorization: Basic YWRtaW46cGFzc3dvcmQxMjM=' -d '{...}'
+< HTTP/1.1 200 OK
+{"firstname":"QA","lastname":"TesterBasicAuth", ...}   <-- succeeded, as documented
+
+--- 7. PUT with NO auth header at all ---
+$ curl -X PUT .../booking/281 -d '{...}'               (no Cookie, no Authorization)
+< HTTP/1.1 403 Forbidden
+Forbidden
+Booking confirmed unchanged by a follow-up GET.         <-- correctly enforced
+
+--- 8. PUT with a garbage/invalid token via Cookie ---
+$ curl -X PUT .../booking/281 -H 'Cookie: token=garbagetoken123' -d '{...}'
+< HTTP/1.1 403 Forbidden
+Forbidden                                                <-- correctly enforced
+
+--- 9. PATCH with no auth ---
+$ curl -X PATCH .../booking/281 -d '{"totalprice":999}'
+< HTTP/1.1 403 Forbidden
+Forbidden                                                <-- correctly enforced, same as PUT
+
+--- 10. DELETE with no auth ---
+$ curl -X DELETE .../booking/281
+< HTTP/1.1 403 Forbidden
+Forbidden                                                <-- correctly enforced, same as PUT/PATCH
+
+--- 11. Token sent on an endpoint that does NOT require it (GET /booking/{id}) ---
+$ curl .../booking/281 -H 'Cookie: token=garbage_on_get'
+< HTTP/1.1 200 OK
+{...booking body...}                                     <-- ignored harmlessly, no side effect
+
+--- 12. Token sent on POST /booking (create — does not require auth either) ---
+$ curl -X POST .../booking -H 'Cookie: token=garbage_on_post' -d '{...valid create body...}'
+< HTTP/1.1 200 OK
+{"bookingid":540, "booking": {...}}                      <-- ignored harmlessly, booking created
+
+SUMMARY
+-------
+- The API accepts EITHER a Cookie: token=<token> header OR an Authorization: Basic
+  <base64 admin:password123> header for PUT/PATCH/DELETE — both work independently, as
+  documented.
+- Missing or wrong auth on PUT/PATCH/DELETE is correctly and consistently rejected with
+  403 Forbidden across all three verbs.
+- Presenting a token/credential on an endpoint that doesn't need one (GET, POST /booking)
+  is silently ignored with no side effect — no unexpected behaviour there.
+- The one real surprise is at /auth itself: bad, missing, or entirely absent credentials
+  all return HTTP 200 (not 401/400), distinguishable only by response body shape
+  ({"reason":"Bad credentials"} vs {"token":...}). A client that checks status code alone
+  (a very common pattern) would misread a failed login as a success. See doc-mismatches.txt.

@@ -1,6 +1,6 @@
 {
-  "id": "pending",
-  "name": "restful-booker-env",
+  "id": "restful-booker-qa-takehome-env",
+  "name": "Restful-booker - QA take-home",
   "values": [
     { "key": "baseUrl", "value": "https://restful-booker.herokuapp.com", "type": "default", "enabled": true },
     { "key": "token", "value": "", "type": "secret", "enabled": true },

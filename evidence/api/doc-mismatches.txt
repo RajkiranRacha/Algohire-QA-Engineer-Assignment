@@ -1,0 +1,76 @@
+Restful-booker API — behaviour vs. its own documentation (/apidoc), 2026-12-06
+================================================================================
+Documentation source: https://restful-booker.herokuapp.com/apidoc/api_data.json
+
+DOC-MISMATCH-1: Auth failure returns HTTP 200, not an error status
+--------------------------------------------------------------------
+Documented: CreateToken (POST /auth) documents only a "Success 200" response with a
+`token` field. No failure/error response is documented at all — username and password
+are both marked "optional": false (required), implying invalid/missing credentials should
+be rejectable in some distinguishable way.
+
+Actual: wrong password, missing password, and a fully empty body all return HTTP 200
+(the same status as success) with a different body shape instead:
+  $ curl -X POST .../auth -d '{"username":"admin","password":"wrongpass"}'
+  < HTTP/1.1 200 OK
+  {"reason":"Bad credentials"}
+See auth-behavior.txt items 2-4 for all three variants.
+
+Why it matters: any client/integration that checks only the HTTP status code (a
+widespread and reasonable pattern) will treat a failed login as successful, since the
+status never changes. The only way to detect failure is to inspect the body shape for a
+`reason` field instead of `token` — not documented anywhere.
+
+DOC-MISMATCH-2: Creating a booking with a missing required field crashes with 500,
+not a validation error
+--------------------------------------------------------------------
+Documented: CreateBooking (POST /booking) marks firstname, lastname, totalprice,
+depositpaid, bookingdates.checkin, bookingdates.checkout all as required
+("optional": false). No error response is documented for this endpoint either.
+
+Actual:
+  $ curl -X POST .../booking -H 'Content-Type: application/json' \
+    -d '{"lastname":"NoFirstname","totalprice":100,"depositpaid":true,"bookingdates":{"checkin":"2026-01-01","checkout":"2026-01-02"}}'
+  < HTTP/1.1 500 Internal Server Error
+  Internal Server Error
+(plain text body, not JSON)
+Same result for a fully empty `{}` body.
+
+Why it matters: a 500 means the server hit an unhandled exception rather than performing
+basic input validation. For a documented "required" field, the expected failure mode is a
+clean 400 with a descriptive error body — a 500 suggests the field is dereferenced
+somewhere in the request-handling code without a null check, which is a correctness/
+robustness defect in its own right, not just a documentation gap.
+
+DOC-MISMATCH-3: totalprice accepts a non-numeric string and silently stores null
+--------------------------------------------------------------------
+Documented: `totalprice` is typed as `Number` in both CreateBooking's request-body docs.
+
+Actual:
+  $ curl -X POST .../booking -d '{"firstname":"Str","lastname":"Price","totalprice":"one hundred","depositpaid":true,"bookingdates":{"checkin":"2026-01-01","checkout":"2026-01-02"},"additionalneeds":""}'
+  < HTTP/1.1 200 OK
+  {"bookingid":638,"booking":{"firstname":"Str","lastname":"Price","totalprice":null, ...}}
+
+Why it matters: rather than rejecting a type mismatch (400) or coercing it sensibly, the
+API accepts the request (200) and silently discards the bad value into `null`. This is a
+real, created record with a corrupted price field — directly relevant to Part 5's SQL data
+audit, where a similar NULL `price_per_night` was found in the supplied dataset. This
+curl call is direct proof that the live API would let the same class of data problem be
+created, not just the toy dataset.
+
+DOC-MISMATCH-4 (supporting, not counted toward the "3 required" but useful context):
+No validation at all on date ordering
+--------------------------------------------------------------------
+Documented: bookingdates.checkin / .checkout are both typed `Date`, with no documented
+ordering constraint, but a booking record with checkout before checkin is nonsensical for
+a real business and the UI/DB side of this assessment treats it as a data problem (see the
+Part 5 SQL audit, booking id 3: checkin 2026-03-05 / checkout 2026-03-03).
+
+Actual:
+  $ curl -X POST .../booking -d '{"firstname":"Bad","lastname":"DateOrder","totalprice":100,"depositpaid":true,"bookingdates":{"checkin":"2026-12-20","checkout":"2026-01-01"},"additionalneeds":""}'
+  < HTTP/1.1 200 OK
+  {"bookingid":648,"booking":{..., "bookingdates":{"checkin":"2026-12-20","checkout":"2026-01-01"}, ...}}
+
+Why it matters: confirms the API is the entry point through which the exact class of bad
+row seen in the provided SQL dataset could be (and likely was) created — ties Part 4 and
+Part 5 together directly. See Part 5's "From data to API" section for the full picture.

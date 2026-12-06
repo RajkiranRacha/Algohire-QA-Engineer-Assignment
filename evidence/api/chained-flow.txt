@@ -1,0 +1,54 @@
+Restful-booker API — full chained flow, captured 2026-12-06
+================================================================================
+Base URL: https://restful-booker.herokuapp.com
+Flow: get token -> create booking -> read it back -> full update -> partial update ->
+delete -> confirm gone. All 7 steps run against the same bookingId in one sequence.
+
+1. POST /auth
+   Body:    {"username":"admin","password":"password123"}
+   Status:  200 OK   (0.825s)
+   Body:    {"token":"7b12891082669a8"}
+
+2. POST /booking
+   Body:    {"firstname":"Chain","lastname":"Flow","totalprice":200,"depositpaid":true,
+             "bookingdates":{"checkin":"2026-12-10","checkout":"2026-12-12"},
+             "additionalneeds":"Late check-in"}
+   Status:  200 OK   (0.873s)
+   Body:    {"bookingid":2402,"booking":{"firstname":"Chain","lastname":"Flow",
+             "totalprice":200,"depositpaid":true,"bookingdates":{"checkin":"2026-12-10",
+             "checkout":"2026-12-12"},"additionalneeds":"Late check-in"}}
+
+3. GET /booking/2402
+   Status:  200 OK   (0.837s)
+   Headers: Content-Type: application/json; charset=utf-8, Etag present
+   Body:    matches what was created in step 2 exactly
+
+4. PUT /booking/2402   (Cookie: token=7b12891082669a8)
+   Body:    {"firstname":"ChainUpdated","lastname":"FlowUpdated","totalprice":250,
+             "depositpaid":true,"bookingdates":{"checkin":"2026-12-10",
+             "checkout":"2026-12-13"},"additionalneeds":"Late check-in, extra pillow"}
+   Status:  200 OK   (0.839s)
+   Body:    echoes the full updated record
+
+5. PATCH /booking/2402   (Cookie: token=7b12891082669a8)
+   Body:    {"totalprice":275}
+   Status:  200 OK   (0.794s)
+   Body:    same record as step 4, with totalprice now 275 and every other field
+            unchanged — confirms PATCH is a true partial update, not a full replace
+
+6. DELETE /booking/2402   (Cookie: token=7b12891082669a8)
+   Status:  201 Created   (0.790s)
+   Body:    "Created"   <- the literal plain-text word "Created"; documented behaviour
+            (api_data.json's own DeleteBooking example shows "HTTP/1.1 201 Created"),
+            even though the field is confusingly labelled "Success 200" in the doc's own
+            schema. Not counted as one of our "behaviour differs from docs" findings,
+            since it matches the doc's example — flagged only as a documentation
+            self-inconsistency (wrong field label).
+
+7. GET /booking/2402   (after delete)
+   Status:  404 Not Found   (0.735s)
+   Body:    "Not Found"
+   -> confirms the booking is genuinely gone, closing the loop.
+
+All response times were under 1 second throughout (0.73s-0.87s), consistent with normal
+Heroku dyno latency for this app; no anomalous slow responses observed in this run.

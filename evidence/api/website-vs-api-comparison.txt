@@ -1,0 +1,50 @@
+Website vs. its own API — automationintesting.online, 2026-12-06
+================================================================================
+Required by Part 4: perform an action in the browser, capture the request, replay/vary
+it directly against the API, report anything the API accepts that the website wouldn't.
+
+Comparison A: admin "create booking" (BUG-01) reproduced with a bare API call
+--------------------------------------------------------------------
+Browser action (same-day, earlier session): in /admin -> Report, clicking a calendar day
+and submitting the "create booking" modal (firstname/lastname/room/deposit paid/checkin/
+checkout, no email or phone fields in that modal) always showed a red
+"Failed to create booking" banner - and the booking then appeared on the calendar anyway.
+Reproduced 3 times (rooms 102/103/104; see report/part2-exploratory.md Session 1).
+
+Direct API replay: admin-authenticated POST to the SAME endpoint the public booking form
+also posts to:
+  $ curl -X POST https://automationintesting.online/ui-api/booking \
+      -H 'Authorization: Bearer <admin token from /ui-api/auth/login>' \
+      -d '{"roomid":2,"firstname":"Admin","lastname":"DirectAPI","depositpaid":true,"checkin":"2026-12-22","checkout":"2026-12-23"}'
+  < HTTP/1.1 500 Internal Server Error
+  {"errors":["Failed to create booking"]}
+
+This reproduces the UI's exact error text from a single, minimal, scripted call -
+independent confirmation that the problem is server-side, not a UI rendering glitch.
+
+Root-cause hypothesis (supported, not yet exhaustively proven): the admin "create
+booking" modal does not collect email or phone, but POST /ui-api/booking is the same
+endpoint the PUBLIC guest booking form uses, which DOES send email and phone. With those
+fields absent, something downstream of the actual database write (most likely a
+confirmation-email/notification step, since the admin Messages inbox gained a new
+"You have a new booking!" entry each time in the earlier session - see BUG-07 evidence)
+throws an unhandled exception, and the error handler reports total failure for a request
+whose main effect (creating the booking) had already committed. This would explain why
+the booking still appears on the calendar despite the "failed" response every time.
+
+Comparison B: public booking form's phone-length rule IS enforced server-side (contrast)
+--------------------------------------------------------------------
+Browser action: the public room-booking form rejects a 10-digit phone with
+"size must be between 11 and 21" (see report/part2-exploratory.md, BUG-03).
+
+Direct API replay, same endpoint, bypassing the browser form entirely:
+  $ curl -X POST https://automationintesting.online/ui-api/booking \
+      -d '{"roomid":2,"firstname":"Api","lastname":"Direct","email":"api.direct@example.test","phone":"9876543210","checkin":"2026-12-15","checkout":"2026-12-16"}'
+  < HTTP/1.1 400 Bad Request
+  {"errors":["size must be between 11 and 21"]}
+
+Here the API is NOT more permissive than the website - the same impractical rule is
+enforced at the backend, confirmed by going straight to the API with no UI involved at
+all. Included as the required contrast: not every UI constraint is UI-only. The one place
+the API genuinely diverges from what the UI implies is Comparison A, above - the UI says
+no, the API actually says yes (writes the data) while claiming no.
