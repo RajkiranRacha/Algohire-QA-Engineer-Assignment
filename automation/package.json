@@ -1,0 +1,12 @@
+{
+  "name": "algohire-qa-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright automation for 3 test cases from Part 3 (Algohire QA Engineer take-home)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
