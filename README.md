@@ -19,7 +19,7 @@ booking dataset (run on dbfiddle, PostgreSQL).
 | 5 | SQL file - Part 5 | [`sql/queries.sql`](sql/queries.sql) (write-up: [`report/part5-sql.md`](report/part5-sql.md)) |
 | 6 | Evidence | [`evidence/`](evidence/) |
 | 7 | Automation (bonus) | [`automation/`](automation/) |
-| 8 | Walkthrough video (3 min or less) | _link TBD_ |
+| 8 | Walkthrough video (3 min or less) |https://www.loom.com/share/42a42e18cb494422b02ad95330ff6a7b|
 
 ## Environment tested on
 
