@@ -205,6 +205,36 @@
       "name": "Booking - Auth & Permission",
       "item": [
         {
+          "name": "0a. Setup - get a fresh token for this folder's tests",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth", "host": [ "{{baseUrl}}" ], "path": [ "auth" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('token', pm.response.json().token);"
+          ] } } ],
+          "description": "This folder is self-contained: it fetches its own token and creates its own booking here, rather than relying on the Chained Flow folder's variables - that folder runs later in the collection and deletes its own booking at the end, so depending on it here would break these tests depending on run order."
+        },
+        {
+          "name": "0b. Setup - create a fresh booking for this folder's tests",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"firstname\": \"Permission\",\n  \"lastname\": \"TestSetup\",\n  \"totalprice\": 150,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2026-12-10\",\n    \"checkout\": \"2026-12-12\"\n  },\n  \"additionalneeds\": \"\"\n}" },
+            "url": { "raw": "{{baseUrl}}/booking", "host": [ "{{baseUrl}}" ], "path": [ "booking" ] }
+          },
+          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('bookingId', pm.response.json().bookingid);"
+          ] } } ]
+        },
+        {
           "name": "PUT /booking/{id} - no auth at all (permission, expect 403)",
           "request": {
             "method": "PUT",
@@ -245,8 +275,7 @@
           },
           "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
             "pm.test('Status code is 200 when a valid token is supplied via Cookie', () => pm.response.to.have.status(200));"
-          ] } } ],
-          "description": "Run this after the Chained Flow folder has populated {{token}} and {{bookingId}}, or set them manually in the environment."
+          ] } } ]
         },
         {
           "name": "PUT /booking/{id} - valid credentials via Authorization Basic (permission, expect 200)",
