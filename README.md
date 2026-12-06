@@ -23,10 +23,10 @@ booking dataset (run on dbfiddle, PostgreSQL).
 
 ## Environment tested on
 
-- **Browser:** _TBD (e.g. Chrome 1xx)_
-- **OS:** _TBD_
-- **Device:** _TBD_
-- **Dates tested:** _TBD_
+- **Browser:** Google Chrome 158.0.8127.91 (64-bit)
+- **OS:** Windows 11 Home, Version 26H2 (Build 26300.9974)
+- **Device:** Dell Inspiron 15 3520 (12th Gen Intel Core i7-1255U, 16 GB RAM)
+- **Dates tested:** from 2026-12-06
 
 ## AI tool use
 
