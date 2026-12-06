@@ -2,15 +2,16 @@
 
 Tested 2026-12-06 against `https://restful-booker.herokuapp.com`
 (docs: `/apidoc/index.html`, backed by `/apidoc/api_data.json`), using curl for
-exploration and a Postman collection (`api/collection.json`, 25 requests across 5
+exploration and a Postman collection (`api/collection.json`, 27 requests across 5
 folders) for the final, repeatable suite. Raw request/response evidence for everything
 below is in `evidence/api/`.
 
 ## The collection
 
-25 requests total — well over the 15 minimum — split into: Auth (3), Booking - Positive
-(4), Booking - Negative & Edge (5), Booking - Auth & Permission (6), and a 7-request
-Chained Flow. See `api/README.md` for the full breakdown and how to run it.
+27 requests total — well over the 15 minimum — split into: Auth (3), Booking - Positive
+(4), Booking - Negative & Edge (5), Booking - Auth & Permission (8, including 2
+self-contained setup requests so it never depends on another folder's run order), and a
+7-request Chained Flow. See `api/README.md` for the full breakdown and how to run it.
 
 ## Authentication
 
