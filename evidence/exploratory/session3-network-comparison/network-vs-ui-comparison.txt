@@ -1,0 +1,52 @@
+Session 3: devtools/network comparison - automationintesting.online, 2026-12-06
+================================================================================
+Charter: use network inspection (Claude in Chrome's read_network_requests, standing in
+for the browser's own devtools Network tab) to watch the real API calls the website
+makes during a booking, then replay/vary the same call directly to compare behaviour.
+
+--- Part A: clean booking flow, browser-driven, network captured ---
+Action: completed a full Suite-room booking (NetTest/Session3) for 2026-12-06 to
+2026-12-07 via the real UI (Reserve Now button, not a crafted URL).
+UI showed: "Booking Confirmed ... 2026-12-06 - 2026-12-07" (no mismatch this run -
+contrast with BUG-02, which is confirmed state-dependent, not universal).
+Network capture (filtered to "booking"):
+  POST https://automationintesting.online/ui-api/booking -> 201 Created
+This confirms the public booking creation endpoint and its success status code.
+
+--- Part B: replaying the same action directly, varying the request shape ---
+Attempt 1 (flat fields, matching the room+guest fields visible in the UI form):
+  curl -X POST .../ui-api/booking -d '{"roomid":3,"firstname":"NetTest",
+    "lastname":"CurlVerify","email":"...","phone":"9876543210000",
+    "checkin":"2026-12-06","checkout":"2026-12-07"}'
+  -> 500 Internal Server Error, {"errors":["Failed to create booking"]}
+  Repeated with a different room (id 1) and clearly free, unrelated dates -> same 500.
+  Repeated with Origin/Referer headers added (in case of a same-origin check) -> same 500.
+
+Attempt 2 (nested bookingdates object, as the standalone Restful-booker API's schema
+uses - a hypothesis based on this product's "restful-booker-platform" lineage):
+  curl -X POST .../ui-api/booking -d '{"roomid":1,"firstname":"NetTest",
+    "lastname":"NestedCheck","email":"...","phone":"9876543210000",
+    "bookingdates":{"checkin":"2026-12-19","checkout":"2026-12-20"}}'
+  -> 201 Created
+  {"bookingdates":{"checkin":"2026-12-19","checkout":"2026-12-20"},"bookingid":10,
+   "depositpaid":false,"firstname":"NetTest","lastname":"NestedCheck","roomid":1}
+
+Finding: the endpoint requires checkin/checkout nested inside a "bookingdates" object,
+not as flat top-level fields - this shape is undocumented anywhere public (there is no
+published API reference for the product's own /ui-api/* endpoints, unlike the standalone
+Restful-booker API's /apidoc). Sending the wrong (flat) shape and sending a shape that's
+correct-but-otherwise-invalid both return the exact same generic
+{"errors":["Failed to create booking"]} with a 500 status - there is no way to tell a
+malformed request apart from a genuine server-side failure from the response alone.
+
+Note: the response also silently drops email and phone from the echoed booking object,
+even though both were sent and accepted (no error) - only roomid/firstname/lastname/
+bookingdates/depositpaid are echoed back.
+
+Why this matters: this directly reinforces BUG-01's root-cause theory in
+report/part6-bugs.md - this endpoint already returns a generic, unhelpful
+"Failed to create booking" 500 for more than one real situation (wrong request shape
+here; a likely downstream notification failure in BUG-01's case), which is exactly the
+kind of overloaded, non-specific error handling that lets a real failure and a false
+alarm look identical to whoever is reading the response - a browser user or an API
+client.

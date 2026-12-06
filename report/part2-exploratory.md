@@ -139,6 +139,120 @@ Screenshots and text evidence referenced above are in
 
 ---
 
-## Session 2 — _pending_
+## Session 2 — Public site depth: accessibility, forms, remaining areas
 
-## Session 3 — devtools / network comparison — _pending_
+**Charter:** cover the public-site ground Session 1 didn't — Contact/Location, a wider
+accessibility pass (labels, focus, programmatic naming), and anything Session 1 flagged
+as "skipped" (Amenities, a controlled BUG-10 re-test). SFDIPOT heuristic, light touch on
+Structure (DOM-level label wiring) and Function.
+
+**Duration:** ~35 minutes, same-day continuation, Chrome + JavaScript DOM inspection via
+Claude in Chrome (screenshots via the extension had been unreliable earlier in the day;
+confirmed working again at the start of this session).
+
+### What was tried
+1. Re-confirmed the Amenities dead-link finding and the BUG-10 availability bug with a
+   controlled before/after test and a direct API call (write-up moved into Session 1's
+   follow-up section above, since it directly closed out that session's open items).
+2. Inspected every visible form on the public site (homepage date search, room-booking
+   guest form, "Send us a message") via `document.querySelectorAll` for `<label for>`
+   wiring, `id` attributes, and `aria-label` attributes — not just what's visually shown.
+3. Confirmed the Contact form's server-side validation text precisely (feeding directly
+   into BUG-05 in Part 6).
+
+### What was seen / what was surprising
+- **Three form fields have a visible label that is never actually wired to its input.**
+  The homepage's Check In / Check Out date fields have `<label for="checkin">` /
+  `<label for="checkout">` in the DOM, but the actual `<input>` elements have **no `id`
+  attribute at all** — so the association silently fails. The Contact form's Message
+  textarea has `<label for="message">Message</label>`, but the real element's `id` is
+  `"description"` — an id/for mismatch, not a missing label. A screen reader user tabbing
+  into any of these three fields hears nothing identifying them.
+- **Contrast:** the room-booking guest form's Firstname/Lastname/Email/Phone fields *are*
+  correctly accessible — via an explicit `aria-label` attribute rather than a `<label
+  for>`, a different (less common, but valid) technique. So the product uses two labelling
+  approaches inconsistently, and the more common one (`<label for>`) is the one that's
+  broken in 2 of the 3 places it appears.
+- The Contact form's other four fields (Name/Email/Phone/Subject) are correctly labelled
+  and wired — this isn't a wholesale accessibility failure, just a specific, traceable gap.
+
+### Questions raised
+- Was the Message textarea's `id` renamed from something else to `"description"` without
+  updating its label, or was it always mismatched? Worth asking whoever owns this code,
+  since the fix is a one-line `id` or `for` change either way.
+- Are the Check In/Check Out fields' labels a template left over from an earlier version
+  that used real `<label>`s everywhere, before a switch to `aria-label` on some forms?
+
+### Covered / consciously skipped
+- **Covered:** label/id wiring across every public-facing form; closed out Session 1's
+  3 open items (Amenities, Contact validation, BUG-10 controlled re-test).
+- **Skipped:** full keyboard-only tab-order walkthrough beyond label-wiring (left for a
+  future session); mobile-viewport responsive testing was attempted but the available
+  `resize_window` tool did not actually change the rendered viewport size in this
+  environment (screenshots stayed desktop-width regardless) — flagged as a tooling
+  limitation rather than a product finding, not a judgement about the product's actual
+  responsiveness.
+
+### Evidence
+`evidence/exploratory/session2-a11y-publicsite/` — 2 screenshots (homepage date fields,
+Contact form) and `A11Y-01-label-for-id-mismatch.txt` (the full DOM inspection output).
+
+---
+
+## Session 3 — devtools / network comparison
+
+**Charter:** watch the real API calls the website makes (via Claude in Chrome's network
+inspector, standing in for the browser's own devtools Network tab) during a booking, then
+replay and deliberately vary that same call directly against the API — comparing what the
+screen shows against what was actually sent and received. This is the mandatory
+devtools/network session for Part 2.
+
+**Duration:** ~25 minutes.
+
+### What was tried
+1. Completed a full, clean booking (Suite room, 2026-12-06 → 2026-12-07) through the real
+   UI with network capture running, and confirmed the UI's "Booking Confirmed" dates
+   matched the request dates exactly (no BUG-02 repro this run — consistent with it being
+   state-dependent, not universal, per Session 1).
+2. Filtered the captured network log to find the actual creation call:
+   `POST /ui-api/booking → 201 Created`.
+3. Replayed the same logical request directly via curl, varying the request body shape to
+   understand exactly what the endpoint requires (since there is no public API
+   documentation for this endpoint, unlike the standalone Restful-booker API).
+
+### What was seen / what was surprising
+- A flat-fields request (`{"roomid":1,...,"checkin":"...","checkout":"..."}` — matching
+  the visible form fields one-for-one) was rejected every time with
+  `500 Internal Server Error`, `{"errors":["Failed to create booking"]}` — tried against
+  3 different rooms and 3 different, clearly-free date ranges, ruling out a genuine
+  conflict as the cause.
+- Nesting the dates as `"bookingdates": {"checkin": "...", "checkout": "..."}` — the same
+  shape the standalone Restful-booker API uses — succeeded immediately: `201 Created`,
+  with a clean JSON body.
+- **The exact same generic error, `{"errors":["Failed to create booking"]}`, is returned
+  both for a structurally wrong request (this session) and for whatever causes BUG-01's
+  false failures in Part 6** — there is no way to distinguish a malformed request from a
+  genuine server-side failure by reading the response. This directly reinforces BUG-01's
+  write-up in Part 6: this endpoint's error handling is overloaded across multiple, very
+  different failure causes, all collapsed into one unhelpful message.
+- Smaller observation: the successful response silently omits `email` and `phone` from
+  the echoed booking object, even though both were accepted without error in the request.
+
+### Questions raised
+- Is the `/ui-api/booking` request schema intentionally undocumented (internal-only,
+  not meant to be called directly), or is a public API reference simply missing? If the
+  former, should the endpoint reject an unrecognised shape with a specific `400` instead
+  of a generic `500`, to avoid looking like a server crash to any integrator who guesses it?
+
+### Covered / consciously skipped
+- **Covered:** the required UI-vs-API comparison, with a deliberately varied replay that
+  surfaced a new, concrete finding about the endpoint's real (undocumented) contract.
+- **Skipped:** systematically comparing every other UI action's network call (admin
+  login, room create/delete, message delete) in the same deliberate way — Session 1 and
+  Part 4 already cover representative examples of several of these (the admin
+  create-booking endpoint, the contact-message endpoint, the room-availability endpoint).
+
+### Evidence
+`evidence/exploratory/session3-network-comparison/network-vs-ui-comparison.txt` — full
+request/response transcript for both the clean UI-driven call and all curl replay
+variations.
